@@ -114,6 +114,14 @@ xwayland() {
 }
 until_true() { for _ in $(seq 150); do "$@" >/dev/null 2>&1 && return 0; sleep 0.2; done; return 1; }
 wm_up() { xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id'; }
+# a desktop that never came up: said so, with its logs, rather than every check after it failing
+started() {
+	until_true "$@" && return 0
+	echo "session: $desktop did not start" >&2
+	tail -n 20 "$work"/*.log >&2
+	[[ -z ${RETRO_SHOTS:-} ]] || cp "$work"/*.log "$RETRO_SHOTS/" 2>/dev/null
+	exit 2
+}
 gs() { gsettings set "$@"; }
 
 mine=$HOME/Pictures/mine.png
@@ -130,7 +138,11 @@ case $desktop in
 		mkdir -p "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
 		cp /etc/xdg/xfce4/panel/default.xml "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 		xfce4-panel >"$work/panel.log" 2>&1 &
-		until_true bash -c "$(declare -f wm_up); wm_up && pgrep -x xfdesktop"
+		# xfce4-session starts the window manager again when it quits before it is up; so does this
+		if ! until_true bash -c "$(declare -f wm_up); wm_up && pgrep -x xfdesktop"; then
+			pgrep -x xfwm4 >/dev/null || xfwm4 >>"$work/wm.log" 2>&1 &
+		fi
+		started bash -c "$(declare -f wm_up); wm_up && pgrep -x xfdesktop"
 		sleep 2
 		for p in last-image:string:"$mine" image-style:int:3; do
 			IFS=: read -r key type value <<<"$p"
@@ -141,14 +153,14 @@ case $desktop in
 		openbox >"$work/wm.log" 2>&1 &
 		pcmanfm --desktop --profile LXDE >"$work/desktop.log" 2>&1 &
 		lxpanel --profile LXDE >"$work/panel.log" 2>&1 &
-		until_true bash -c "$(declare -f wm_up); wm_up && pgrep -x pcmanfm"
+		started bash -c "$(declare -f wm_up); wm_up && pgrep -x pcmanfm"
 		sleep 3
 		pcmanfm --set-wallpaper="$mine" --wallpaper-mode=stretch
 		settings() { cat "$HOME"/.config/pcmanfm/LXDE/desktop-items-*.conf 2>/dev/null; } ;;
 	openbox)
 		openbox >"$work/wm.log" 2>&1 &
 		lxpanel --profile LXDE >"$work/panel.log" 2>&1 &
-		until_true bash -c "$(declare -f wm_up); wm_up && pgrep -x lxpanel"
+		started bash -c "$(declare -f wm_up); wm_up && pgrep -x lxpanel"
 		sleep 3
 		feh --no-fehbg --bg-scale "$mine"
 		settings() { :; } ;;
@@ -157,14 +169,14 @@ case $desktop in
 		marco >"$work/wm.log" 2>&1 &
 		caja -n --force-desktop >"$work/desktop.log" 2>&1 &
 		mate-panel >"$work/panel.log" 2>&1 &
-		until_true bash -c "$(declare -f wm_up); wm_up && pgrep -x caja"
+		started bash -c "$(declare -f wm_up); wm_up && pgrep -x caja"
 		sleep 3
 		gs org.mate.background picture-options stretched
 		gs org.mate.background picture-filename "$mine"
 		settings() { gsettings list-recursively org.mate.background | sort; } ;;
 	gnome)
 		gnome-shell --x11 --replace >"$work/desktop.log" 2>&1 &
-		until_true wm_up
+		started wm_up
 		sleep 8
 		xdotool key Escape          # out of the overview it starts in
 		gs org.gnome.desktop.background picture-options stretched
@@ -175,7 +187,7 @@ case $desktop in
 		gs org.cinnamon.desktop.background picture-options stretched
 		gs org.cinnamon.desktop.background picture-uri "file://$mine"
 		cinnamon-session >"$work/desktop.log" 2>&1 &   # its settings daemon draws the wallpaper
-		until_true bash -c "$(declare -f wm_up); wm_up && xprop -root _XROOTPMAP_ID | grep -q pixmap"
+		started bash -c "$(declare -f wm_up); wm_up && xprop -root _XROOTPMAP_ID | grep -q pixmap"
 		sleep 8
 		# with the desktops Nemo leaves to others, to which the installer adds retro-wall
 		settings() { gsettings list-recursively org.cinnamon.desktop.background | sort; gsettings get org.nemo.desktop ignored-desktop-handlers; } ;;
@@ -249,9 +261,9 @@ case $desktop in
 				org.kde.PlasmaShell.evaluateScript "string:$1"
 		}
 		if [[ $desktop == kde ]]; then
-			until_true bash -c "$(declare -f wm_up plasma); wm_up && plasma 'print(1)'"
+			started bash -c "$(declare -f wm_up plasma); wm_up && plasma 'print(1)'"
 		else
-			until_true bash -c "$(declare -f plasma); plasma 'print(1)'"
+			started bash -c "$(declare -f plasma); plasma 'print(1)'"
 		fi
 		sleep 8
 		plasma "desktops().forEach(function (d) { d.wallpaperPlugin = 'org.kde.image';
