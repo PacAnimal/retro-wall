@@ -3,7 +3,7 @@
 pkgname=retro-wall
 pkgver=0.1.7
 pkgrel=1
-pkgdesc="Live desktop wallpaper: an animated retro scene with the machine's readings in it (X11 and Wayland)"
+pkgdesc="Live desktop wallpaper: an animated retro scene that shows the machine's CPU, memory, disks and network (X11 and Wayland)"
 arch=('x86_64')
 url="https://github.com/PacAnimal/retro-wall"
 license=('GPL-3.0-only')

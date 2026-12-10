@@ -2,8 +2,8 @@
 
 A live desktop wallpaper: a scene that moves (a synthwave horizon, a rainy neon city, an arctic night,
 the digital rain, a winter field, a pirate island, an engine of copper and steam, a road at sunset, a
-forest with a river, a farm of blocks, a city of files in glass towers), with the machine's readings in
-it: meters, a tape deck that plays with the disks, the network's traffic as mountains, its status line.
+forest with a river, a farm of blocks, a city of files in glass towers) that shows how the machine is
+doing: meters, a tape deck that plays with the disks, the network's traffic as mountains, its status line.
 
 One Rust binary. It draws on the GPU (OpenGL 3.3, or 2.1 on older hardware), presents a frame only when
 something in it changed, and stops while the picture is covered or the machine is on battery.
