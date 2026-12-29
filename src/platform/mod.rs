@@ -105,7 +105,7 @@ impl Screen {
     /// shape, 160 x 90), else from the DPI the desktop draws at.
     pub fn px_per_mm(&self) -> f64 {
         let measured = (self.mm.0 >= 170 && self.mm.1 > 0)
-            .then(|| (self.w as f64 / self.mm.0 as f64, self.h as f64 / self.mm.1 as f64))
+            .then_some((self.w as f64 / self.mm.0 as f64, self.h as f64 / self.mm.1 as f64))
             .filter(|(across, down)| (across / down - 1.0).abs() < 0.1 && (50.0..=500.0).contains(&(down * 25.4)))
             .map(|(_, down)| down);
         measured.unwrap_or(self.dpi.clamp(48, 480) as f64 / 25.4)
