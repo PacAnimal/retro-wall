@@ -1,15 +1,18 @@
 # Lint and test on Linux; shellcheck every shell script; check the dependencies, and the build on the
 # oldest Rust it supports; build for macOS and Windows and run the Windows exe; install and uninstall in
-# containers of the Linux desktops, X11 and Wayland; build and install the Arch Linux package. Nightly,
-# the limit tests run every case (RETRO_TEST_FULL).
+# containers of the Linux desktops, X11 and Wayland; build and install the Arch Linux package. The
+# nightly run (nightly.yml) starts it with `full`: the limit tests run every case (RETRO_TEST_FULL).
 name: test
 
 on:
   push:
   pull_request:
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      full:
+        description: Run every limit case, not a sample
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -90,7 +93,7 @@ jobs:
       - name: Tests
         env:
           RETRO_REQUIRE_XVFB: "1"
-          RETRO_TEST_FULL: ${{ github.event_name == 'schedule' && '1' || '' }}
+          RETRO_TEST_FULL: ${{ inputs.full && '1' || '' }}
         run: cargo test --release --no-fail-fast
       - name: The snapshots that differed
         if: failure()

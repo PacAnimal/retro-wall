@@ -1,0 +1,45 @@
+#!/bin/bash
+# The nightly tests, tried until they pass: starts the test workflow with every limit case, and an hour
+# after a try that failed, for any reason, runs its failed jobs again. .github/workflows/nightly.yml
+# runs it, in two jobs, as one job has six hours at most.
+#
+#   ci/nightly FIRST LAST [RUN]     tries FIRST to LAST; RUN, the test run, is there from try 2 on
+#
+# Writes run=ID and passed=true|false to $GITHUB_OUTPUT. Exits 0 whether they passed or not.
+set -uo pipefail
+
+first=$1 last=$2 run=${3:-}
+repo="repos/$GITHUB_REPOSITORY/actions"
+
+# start the tests, or their failed jobs again; false if GitHub did not take it
+start() {
+	if [[ -z $run ]]; then
+		run=$(gh api --method POST "$repo/workflows/test.yml/dispatches" -f "ref=$GITHUB_REF_NAME" \
+			-f 'inputs[full]=true' -F return_run_details=true --jq .workflow_run_id) || run=""
+		[[ $run =~ ^[0-9]+$ ]] || { run=""; return 1; }
+		echo "https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+	else
+		gh api --method POST "$repo/runs/$run/rerun-failed-jobs" >/dev/null || return 1
+	fi
+}
+
+# wait for the run to end; true if it passed
+passed() {
+	local state
+	while sleep 60; do
+		# no answer: ask again in a minute
+		state=$(gh api "$repo/runs/$run" --jq '"\(.status) \(.conclusion)"') || continue
+		[[ $state == completed\ * ]] || continue
+		echo "the tests: ${state#* }"
+		[[ $state == "completed success" ]]
+		return
+	done
+}
+
+ok=false
+for ((try = first; try <= last; try++)); do
+	((try == 1)) || sleep 3600
+	echo "try $try"
+	if start && passed; then ok=true; break; fi
+done
+printf 'run=%s\npassed=%s\n' "$run" "$ok" >>"$GITHUB_OUTPUT"
